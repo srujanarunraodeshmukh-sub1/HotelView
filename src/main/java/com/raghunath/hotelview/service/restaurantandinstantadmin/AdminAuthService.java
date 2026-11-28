@@ -265,6 +265,7 @@ public class AdminAuthService {
                 .orElseThrow(() -> new RuntimeException("Admin profile not found"));
 
         return AdminProfileDTO.builder()
+                .id(admin.getId())
                 .name(admin.getName())
                 .mobile(admin.getMobile())
                 .alternateMobile(admin.getAlternateMobile())

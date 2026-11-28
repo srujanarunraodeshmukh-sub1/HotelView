@@ -273,6 +273,8 @@ public class CompletedOrderService {
                 .grandTotal(order.getGrandTotal())
                 .discountPercent(order.getDiscountPercent())
                 .discountAmount(order.getDiscountAmount())
+                .extraCharges(order.getExtraCharges())
+                .creditBillId(order.getCreditBillId())
                 .totalPayable(order.getTotalPayable())
                 .paidAmount(paid)          // NEW
                 .pendingAmount(pending)    // NEW

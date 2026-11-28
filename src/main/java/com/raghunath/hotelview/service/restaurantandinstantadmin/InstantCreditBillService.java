@@ -3636,7 +3636,6 @@ public class InstantCreditBillService {
         order.setExtraCharges(bill.getExtraCharges());
 
 
-
         order.setTotalPayable(bill.getTotalAmount());
 
         order.setPaidAmount(bill.getPaidAmount());
