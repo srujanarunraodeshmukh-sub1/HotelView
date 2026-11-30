@@ -39,6 +39,8 @@ public class CreditBillResponse {
 
     private boolean completed;
 
+    private Long version;
+
     private List<CommodityResponse> commodities =
             new ArrayList<>();
 

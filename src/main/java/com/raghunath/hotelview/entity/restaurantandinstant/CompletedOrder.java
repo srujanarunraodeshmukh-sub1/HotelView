@@ -41,6 +41,7 @@ public class CompletedOrder {
     private String checkoutBy;
     private String checkoutDate;
     private String checkoutTime;
+    private Long updatedAt;
 
     // Identifies the original credit bill.
     // Null for ordinary restaurant and instant checkout orders.

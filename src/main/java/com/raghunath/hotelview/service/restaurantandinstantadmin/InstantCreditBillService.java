@@ -57,6 +57,7 @@ public class InstantCreditBillService {
     private final AdminRepository adminRepository;
     private final CompleteOrderRepository completeOrderRepository;
     private final MongoTemplate mongoTemplate;
+    private final VersionService versionService;
 
     private final InstantCreditCustomerRepository customerRepository;
 
@@ -885,12 +886,14 @@ public class InstantCreditBillService {
 
         customerRepository.save(customer);
 
+        long version = versionService.bumpSalesAndGet(hotelId);
         // Add the sale to completed_orders exactly once.
         syncCreditBillToCompletedOrders(
                 hotelId,
                 customer,
                 bill,
-                actualLoggedInUser
+                actualLoggedInUser,
+                version
         );
 
         // Update daily credit bill analytics
@@ -1514,13 +1517,16 @@ public class InstantCreditBillService {
 
         customerRepository.save(customer);
 
+        long version = versionService.bumpSalesAndGet(hotelId);
+
         for (InstantCreditCustomer.CreditEntry entry : activeBills) {
             if (entry.getBill() != null
                     && affectedBillIds.contains(entry.getBill().getBillId())) {
 
                 syncCreditBillPaymentToCompletedOrder(
                         hotelId,
-                        entry.getBill()
+                        entry.getBill(),
+                        version
                 );
             }
         }
@@ -1568,6 +1574,8 @@ public class InstantCreditBillService {
         response.setAllocations(
                 responseAllocations
         );
+
+        response.setVersion(version);
 
         return response;
     }
@@ -1899,12 +1907,15 @@ public class InstantCreditBillService {
 
         customerRepository.save(customer);
 
+        long version = versionService.bumpSalesAndGet(hotelId);
+
         // Update the existing completed sale rather than inserting another.
         syncCreditBillToCompletedOrders(
                 hotelId,
                 customer,
                 bill,
-                actualLoggedInUser
+                actualLoggedInUser,
+                version
         );
 
         double totalDelta = money(
@@ -1955,10 +1966,9 @@ public class InstantCreditBillService {
                 bill.getCommodities()
         );
 
-        return toBillResponse(
-                customer.getId(),
-                bill
-        );
+        CreditBillResponse response = toBillResponse(customer.getId(), bill);
+        response.setVersion(version);
+        return response;
     }
 
 
@@ -3320,9 +3330,12 @@ public class InstantCreditBillService {
 
         customerRepository.save(customer);
 
+        long version = versionService.bumpSalesAndGet(hotelId);
+
         syncCreditBillPaymentToCompletedOrder(
                 hotelId,
-                bill
+                bill,
+                version
         );
 
 
@@ -3555,7 +3568,8 @@ public class InstantCreditBillService {
             String hotelId,
             InstantCreditCustomer customer,
             InstantCreditCustomer.CreditBill bill,
-            String actualLoggedInUser
+            String actualLoggedInUser,
+            long version
     ) {
         if (bill == null || bill.getBillId() == null) {
             throw new IllegalArgumentException(
@@ -3673,12 +3687,14 @@ public class InstantCreditBillService {
 
         order.setGsttype(gstDetails);
 
+        order.setUpdatedAt(version);
         return completeOrderRepository.save(order);
     }
 
     private void syncCreditBillPaymentToCompletedOrder(
             String hotelId,
-            InstantCreditCustomer.CreditBill bill
+            InstantCreditCustomer.CreditBill bill,
+            long version
     ) {
         if (bill == null || bill.getBillId() == null) {
             return;
@@ -3709,6 +3725,8 @@ public class InstantCreditBillService {
                         ? "PAID"
                         : "CREDIT"
         );
+
+        order.setUpdatedAt(version);
 
         completeOrderRepository.save(order);
 

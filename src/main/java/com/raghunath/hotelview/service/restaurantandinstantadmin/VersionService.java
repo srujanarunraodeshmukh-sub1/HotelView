@@ -29,6 +29,19 @@ public class VersionService {
         update(hotelId, "salesVersion");
     }
 
+    public long bumpSalesAndGet(String hotelId) {
+        LocalDateTime now = LocalDateTime.now();
+        long version = toEpochMilli(now);
+        mongoTemplate.upsert(
+                new Query(Criteria.where("hotelId").is(hotelId)),
+                new Update()
+                        .set("salesVersion", version)
+                        .set("lastUpdated", now),
+                SystemVersion.class
+        );
+        return version;
+    }
+
     public void bumpTables(String hotelId) {
         update(hotelId, "tableVersion");
     }

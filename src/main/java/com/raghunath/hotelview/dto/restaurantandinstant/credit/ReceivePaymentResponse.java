@@ -20,6 +20,8 @@ public class ReceivePaymentResponse {
 
     private double totalPendingAmount;
 
+    private Long version;
+
     private List<Allocation> allocations = new ArrayList<>();
 
 

@@ -496,7 +496,7 @@ public class CompletedOrderService {
             @CacheEvict(value = "menuCache", key = "#hotelId")
     })
     @Transactional
-    public void editCompletedOrderDetails(String hotelId, String orderId, CompletedOrderEditDTO editDto) {
+    public Long editCompletedOrderDetails(String hotelId, String orderId, CompletedOrderEditDTO editDto) {
         log.info("[EDIT_ORDER] Hitting editCompletedOrderDetails for orderId: {}", orderId);
 
         // 1. Fetch original order from DB
@@ -715,6 +715,8 @@ public class CompletedOrderService {
         order.setTotalPayable(finalTotalPayable);
 
         // Save updated order to MongoDB
+        long version = versionService.bumpSalesAndGet(hotelId);
+        order.setUpdatedAt(version);
         completeOrderRepository.save(order);
 
         // 6. ADJUST CUSTOMER & DAILY STAFF SUMMARY METRICS
@@ -741,6 +743,8 @@ public class CompletedOrderService {
         }
 
         log.info("[EDIT_ORDER] CompletedOrder updated successfully for orderId: {}", orderId);
+
+        return version;
     }
 
     public List<InventoryItemsResponse> getOrderInventoryDetails(String hotelId, String orderId) {
