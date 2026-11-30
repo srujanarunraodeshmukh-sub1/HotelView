@@ -123,6 +123,8 @@ public class InstantCreditCustomer {
 
         private LocalDateTime updatedAt;
 
+        private Double profit;
+
         private double grossTotal;
 
         private Map<String, Double> gstAmounts;
@@ -174,6 +176,8 @@ public class InstantCreditCustomer {
         private double itemGst;
 
         private String unit;
+
+        private Double buyPrice;
 
         /*
          * Backend calculates:

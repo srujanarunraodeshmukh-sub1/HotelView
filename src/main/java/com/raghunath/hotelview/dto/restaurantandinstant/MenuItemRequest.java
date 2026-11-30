@@ -38,4 +38,8 @@ public class MenuItemRequest {
 
     private Double gstPercent;
 
+    private String hsnCode;
+
+    private BigDecimal buyPrice;
+
 }

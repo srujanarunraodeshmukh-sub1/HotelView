@@ -12,8 +12,10 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
@@ -72,6 +74,15 @@ public class VersionService {
     // ── Version as Timestamp (milliseconds) ──────────────
     public long getSalesVersion(String hotelId) {
         return getTimestamp(hotelId, "salesVersion");
+    }
+
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+    private static final DateTimeFormatter VERSION_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+
+    public static String formatVersion(long epochMillis) {
+        if (epochMillis <= 0) return null;
+        return Instant.ofEpochMilli(epochMillis).atZone(IST).format(VERSION_FORMAT);
     }
 
     public long getTableVersion(String hotelId) {

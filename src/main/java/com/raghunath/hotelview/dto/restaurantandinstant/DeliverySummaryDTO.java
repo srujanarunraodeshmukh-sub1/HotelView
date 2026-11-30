@@ -16,4 +16,5 @@ public class DeliverySummaryDTO {
     private String checkoutBy;
     private Double paidAmount;
     private Double pendingAmount;
+    private String creditBillId;
 }

@@ -29,6 +29,7 @@ public class CompletedOrder {
     private String paymentStatus;
     private Double discountPercent;
     private Double discountAmount;
+    private Double profit;
     private Double totalPayable;
 
     private Map<String, Double> gstDetails;

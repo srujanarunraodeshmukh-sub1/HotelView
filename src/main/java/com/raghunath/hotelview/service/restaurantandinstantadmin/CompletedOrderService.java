@@ -64,6 +64,7 @@ public class CompletedOrderService {
 
             return DeliverySummaryDTO.builder()
                     .id(order.getId())
+                    .creditBillId(order.getCreditBillId())
                     .orderType(order.getOrderType())
                     .customerName(order.getCustomerName())
                     .customerMobile(order.getCustomerMobile())

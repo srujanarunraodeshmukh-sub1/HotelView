@@ -67,6 +67,12 @@ public class MenuItem {
     @Field("gstPercent")
     private Double gstPercent;
 
+    @Field("hsnCode")
+    private String hsnCode;
+
+    @Field("buyPrice")
+    private BigDecimal buyPrice;
+
     @Field("isApproved")
     private Boolean isApproved;
 

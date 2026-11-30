@@ -13,6 +13,8 @@ import java.util.Map;
 @Setter
 public class EditCreditBillRequest {
 
+    private Double profit;
+
     @NotNull(message = "Total amount is required")
     @PositiveOrZero(message = "Total amount cannot be negative")
     private Double totalAmount;

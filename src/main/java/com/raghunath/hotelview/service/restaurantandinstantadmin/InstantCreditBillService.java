@@ -1,10 +1,7 @@
 package com.raghunath.hotelview.service.restaurantandinstantadmin;
 
 import com.raghunath.hotelview.dto.restaurantandinstant.credit.*;
-import com.raghunath.hotelview.entity.restaurantandinstant.Admin;
-import com.raghunath.hotelview.entity.restaurantandinstant.CompletedOrder;
-import com.raghunath.hotelview.entity.restaurantandinstant.InstantCreditCompletedBills;
-import com.raghunath.hotelview.entity.restaurantandinstant.InstantCreditCustomer;
+import com.raghunath.hotelview.entity.restaurantandinstant.*;
 import com.raghunath.hotelview.repository.restaurantandinstant.AdminRepository;
 import com.raghunath.hotelview.repository.restaurantandinstant.CompleteOrderRepository;
 import com.raghunath.hotelview.repository.restaurantandinstant.InstantCreditCompletedBillsRepository;
@@ -17,7 +14,6 @@ import org.bson.Document;
 import org.springframework.data.mongodb.core.query.Update;
 
 import com.raghunath.hotelview.dto.restaurantandinstant.OrderItem;
-import com.raghunath.hotelview.entity.restaurantandinstant.KitchenOrderSnapshot;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -743,6 +739,7 @@ public class InstantCreditBillService {
         List<InstantCreditCustomer.CreditCommodity>
                 commodities =
                 buildCommodities(
+                        hotelId,
                         request.getCommodities()
                 );
 
@@ -787,6 +784,8 @@ public class InstantCreditBillService {
         bill.setExtraCharges(extraCharges);
 
         bill.setDiscount(discount);
+
+        bill.setProfit(request.getProfit() != null ? money(request.getProfit()) : 0.0);
 
         bill.setTotalAmount(
                 totalAmount
@@ -886,14 +885,13 @@ public class InstantCreditBillService {
 
         customerRepository.save(customer);
 
-        long version = versionService.bumpSalesAndGet(hotelId);
         // Add the sale to completed_orders exactly once.
         syncCreditBillToCompletedOrders(
                 hotelId,
                 customer,
                 bill,
                 actualLoggedInUser,
-                version
+                null
         );
 
         // Update daily credit bill analytics
@@ -919,13 +917,11 @@ public class InstantCreditBillService {
                 hotelId,
                 getCreditSummaryDate(bill),
                 bill.getBillId(),
+                Collections.emptyList(),
                 bill.getCommodities()
         );
 
-        return toBillResponse(
-                customer.getId(),
-                bill
-        );
+        return toBillResponse(customer.getId(), bill);
     }
 
 
@@ -1844,6 +1840,10 @@ public class InstantCreditBillService {
 
         bill.setDiscount(discount);
 
+        if (request.getProfit() != null) {
+            bill.setProfit(money(request.getProfit()));
+        }
+
         double pendingAmount =
                 money(
                         totalAmount - paidAmount
@@ -1865,10 +1865,16 @@ public class InstantCreditBillService {
                 pendingAmount <= 0
         );
 
+        List<InstantCreditCustomer.CreditCommodity> oldCommodities =
+                bill.getCommodities() != null
+                        ? new ArrayList<>(bill.getCommodities())
+                        : new ArrayList<>();
+
         if (request.getCommodities() != null) {
 
             bill.setCommodities(
                     buildCommodities(
+                            hotelId,
                             request.getCommodities()
                     )
             );
@@ -1963,6 +1969,7 @@ public class InstantCreditBillService {
                 hotelId,
                 getCreditSummaryDate(bill),
                 bill.getBillId(),
+                oldCommodities,
                 bill.getCommodities()
         );
 
@@ -2757,6 +2764,7 @@ public class InstantCreditBillService {
 
     private List<InstantCreditCustomer.CreditCommodity>
     buildCommodities(
+            String hotelId,
             List<CommodityRequest> requests
     ) {
 
@@ -2805,6 +2813,18 @@ public class InstantCreditBillService {
                 );
             }
 
+            Double buyPrice = null;
+            if (request.getId() != null && !request.getId().isBlank()) {
+                MenuItem menuItem = mongoTemplate.findOne(
+                        new Query(Criteria.where("_id").is(request.getId().trim())
+                                .and("hotelId").is(hotelId)),
+                        MenuItem.class
+                );
+                if (menuItem != null && menuItem.getBuyPrice() != null) {
+                    buyPrice = menuItem.getBuyPrice().doubleValue();
+                }
+            }
+
             double subtotal =
                     money(
                             request.getRate()
@@ -2842,6 +2862,8 @@ public class InstantCreditBillService {
             commodity.setItemGst(
                     itemGst
             );
+
+            commodity.setBuyPrice(buyPrice);
 
             commodities.add(
                     commodity
@@ -2910,6 +2932,8 @@ public class InstantCreditBillService {
         response.setDiscount(
                 money(bill.getDiscount())
         );
+
+        response.setProfit(bill.getProfit() != null ? money(bill.getProfit()) : 0.0);
 
 
         response.setTotalAmount(
@@ -3394,6 +3418,8 @@ public class InstantCreditBillService {
                 )
         );
 
+        response.setVersion(version);
+
         return response;
     }
 
@@ -3569,7 +3595,7 @@ public class InstantCreditBillService {
             InstantCreditCustomer customer,
             InstantCreditCustomer.CreditBill bill,
             String actualLoggedInUser,
-            long version
+            Long version
     ) {
         if (bill == null || bill.getBillId() == null) {
             throw new IllegalArgumentException(
@@ -3646,6 +3672,7 @@ public class InstantCreditBillService {
         order.setGrandTotal(bill.getGrossTotal());
 
         order.setDiscountAmount(bill.getDiscount());
+        order.setProfit(bill.getProfit());
         order.setGstDetails(bill.getGstDetails());
         order.setExtraCharges(bill.getExtraCharges());
 
@@ -3687,14 +3714,16 @@ public class InstantCreditBillService {
 
         order.setGsttype(gstDetails);
 
-        order.setUpdatedAt(version);
+        if (version != null) {
+            order.setUpdatedAt(version);
+        }
         return completeOrderRepository.save(order);
     }
 
     private void syncCreditBillPaymentToCompletedOrder(
             String hotelId,
             InstantCreditCustomer.CreditBill bill,
-            long version
+            Long version
     ) {
         if (bill == null || bill.getBillId() == null) {
             return;
@@ -3745,6 +3774,18 @@ public class InstantCreditBillService {
         return commodity.getQuantity();
     }
 
+    private double getCommodityProfit(
+            InstantCreditCustomer.CreditCommodity commodity
+    ) {
+        if (commodity.getBuyPrice() == null) {
+            return 0.0;
+        }
+        return money(
+                (commodity.getRate() - commodity.getBuyPrice())
+                        * commodity.getQuantity()
+        );
+    }
+
     private Map<String, Document> aggregateCreditCommodities(
             List<InstantCreditCustomer.CreditCommodity> commodities
     ) {
@@ -3763,6 +3804,7 @@ public class InstantCreditBillService {
 
             String itemId = commodity.getId().trim();
             double qty = getCommodityQuantity(commodity);
+            double profit = getCommodityProfit(commodity);
 
             Document existing = result.get(itemId);
 
@@ -3770,25 +3812,18 @@ public class InstantCreditBillService {
                 result.put(
                         itemId,
                         new Document("itemId", itemId)
-                                .append(
-                                        "name",
-                                        commodity.getName() != null
-                                                ? commodity.getName()
-                                                : "Unknown Item"
-                                )
-                                .append(
-                                        "unit",
-                                        commodity.getUnit() != null
-                                                ? commodity.getUnit()
-                                                : "PIECE"
-                                )
+                                .append("name", commodity.getName() != null
+                                        ? commodity.getName() : "Unknown Item")
+                                .append("unit", commodity.getUnit() != null
+                                        ? commodity.getUnit() : "PIECE")
                                 .append("qty", qty)
+                                .append("profit", profit)
                 );
             } else {
-                existing.put(
-                        "qty",
-                        ((Number) existing.get("qty")).doubleValue() + qty
-                );
+                existing.put("qty",
+                        ((Number) existing.get("qty")).doubleValue() + qty);
+                existing.put("profit",
+                        money(((Number) existing.get("profit")).doubleValue() + profit));
             }
         }
 
@@ -3799,6 +3834,7 @@ public class InstantCreditBillService {
             String hotelId,
             String billDate,
             String billId,
+            List<InstantCreditCustomer.CreditCommodity> oldCommodities,
             List<InstantCreditCustomer.CreditCommodity> newCommodities
     ) {
         if (hotelId == null || billDate == null || billId == null) {
@@ -3809,70 +3845,31 @@ public class InstantCreditBillService {
 
         String itemDocId = hotelId + "_" + billDate + "_ITEMS";
 
-        Query query = new Query(
-                Criteria.where("_id").is(itemDocId)
-        );
-
-        Document itemDoc = mongoTemplate.findById(
-                itemDocId,
-                Document.class,
-                "daily_item_summary"
-        );
-
-        Map<String, Document> newItems =
-                aggregateCreditCommodities(newCommodities);
-
-        List<Document> snapshots = itemDoc == null
-                ? new ArrayList<>()
-                : itemDoc.getList(
-                "creditBillSnapshots",
-                Document.class,
-                new ArrayList<>()
-        );
-
-        Document oldSnapshot = snapshots.stream()
-                .filter(s -> billId.equals(s.getString("billId")))
-                .findFirst()
-                .orElse(null);
-
-        Map<String, Document> oldItems = new LinkedHashMap<>();
-
-        if (oldSnapshot != null) {
-            List<Document> oldSnapshotItems =
-                    oldSnapshot.getList("items", Document.class);
-
-            if (oldSnapshotItems != null) {
-                for (Document item : oldSnapshotItems) {
-                    if (item.getString("itemId") != null) {
-                        oldItems.put(item.getString("itemId"), item);
-                    }
-                }
-            }
-        }
+        Map<String, Document> oldItems = aggregateCreditCommodities(oldCommodities);
+        Map<String, Document> newItems = aggregateCreditCommodities(newCommodities);
 
         Set<String> affectedItemIds = new LinkedHashSet<>();
         affectedItemIds.addAll(oldItems.keySet());
         affectedItemIds.addAll(newItems.keySet());
 
-        double totalQtyDelta = 0.0;
-
         for (String itemId : affectedItemIds) {
             Document oldItem = oldItems.get(itemId);
             Document newItem = newItems.get(itemId);
 
-            double oldQty = oldItem == null
-                    ? 0.0
+            double oldQty = oldItem == null ? 0.0
                     : ((Number) oldItem.get("qty")).doubleValue();
-
-            double newQty = newItem == null
-                    ? 0.0
+            double newQty = newItem == null ? 0.0
                     : ((Number) newItem.get("qty")).doubleValue();
+            double oldProfit = oldItem == null ? 0.0
+                    : ((Number) oldItem.get("profit")).doubleValue();
+            double newProfit = newItem == null ? 0.0
+                    : ((Number) newItem.get("profit")).doubleValue();
 
-            double delta = newQty - oldQty;
+            double qtyDelta = newQty - oldQty;
+            double profitDelta = money(newProfit - oldProfit);
 
-            totalQtyDelta += delta;
-
-            if (Math.abs(delta) < 0.000001) {
+            if (Math.abs(qtyDelta) < 0.000001
+                    && Math.abs(profitDelta) < 0.000001) {
                 continue;
             }
 
@@ -3882,8 +3879,10 @@ public class InstantCreditBillService {
             );
 
             Update itemUpdate = new Update()
-                    .inc("totalQtySold", delta)
-                    .inc("items.$.qty", delta);
+                    .inc("totalQtySold", qtyDelta)
+                    .inc("totalProfit", profitDelta)
+                    .inc("items.$.qty", qtyDelta)
+                    .inc("items.$.profit", profitDelta);
 
             var result = mongoTemplate.updateFirst(
                     existingItemQuery,
@@ -3892,120 +3891,37 @@ public class InstantCreditBillService {
             );
 
             if (result.getMatchedCount() > 0) {
-                Query updatedItemQuery = new Query(
-                        Criteria.where("_id").is(itemDocId)
-                                .and("items.itemId").is(itemId)
-                );
-
-                Document updatedItemDoc = mongoTemplate.findOne(
-                        updatedItemQuery,
-                        Document.class,
+                // Remove the item row once its quantity reaches zero.
+                mongoTemplate.updateFirst(
+                        new Query(Criteria.where("_id").is(itemDocId)),
+                        new Update().pull(
+                                "items",
+                                new Document("itemId", itemId)
+                                        .append("qty", new Document("$lte", 0.000001))
+                        ),
                         "daily_item_summary"
                 );
-
-                if (updatedItemDoc != null) {
-                    List<Document> updatedItems =
-                            updatedItemDoc.getList("items", Document.class);
-
-                    if (updatedItems != null) {
-                        for (Document updatedItem : updatedItems) {
-                            if (itemId.equals(updatedItem.getString("itemId"))) {
-                                Object qtyValue = updatedItem.get("qty");
-
-                                if (qtyValue instanceof Number
-                                        && ((Number) qtyValue).doubleValue() <= 0.000001) {
-
-                                    Query removeItemQuery = new Query(
-                                            Criteria.where("_id").is(itemDocId)
-                                    );
-
-                                    Update removeItemUpdate = new Update()
-                                            .pull(
-                                                    "items",
-                                                    new Document("itemId", itemId)
-                                            );
-
-                                    mongoTemplate.updateFirst(
-                                            removeItemQuery,
-                                            removeItemUpdate,
-                                            "daily_item_summary"
-                                    );
-                                }
-
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (result.getMatchedCount() == 0 && newQty > 0.0) {
-                Document itemToAdd = new Document(
-                        "itemId", itemId
-                ).append(
-                        "name", newItem.getString("name")
-                ).append(
-                        "unit", newItem.getString("unit")
-                ).append(
-                        "qty", newQty
-                );
-
-                Query baseQuery = new Query(
-                        Criteria.where("_id").is(itemDocId)
-                );
+            } else if (newQty > 0.0) {
+                Document itemToAdd = new Document("itemId", itemId)
+                        .append("name", newItem.getString("name"))
+                        .append("unit", newItem.getString("unit"))
+                        .append("qty", newQty)
+                        .append("profit", newProfit);
 
                 Update addItem = new Update()
                         .setOnInsert("restaurantId", hotelId)
                         .setOnInsert("date", billDate)
                         .inc("totalQtySold", newQty)
+                        .inc("totalProfit", newProfit)
                         .push("items", itemToAdd);
 
                 mongoTemplate.upsert(
-                        baseQuery,
+                        new Query(Criteria.where("_id").is(itemDocId)),
                         addItem,
                         "daily_item_summary"
                 );
             }
         }
-
-        // Replace this bill's snapshot with the latest commodities.
-        snapshots.removeIf(
-                s -> billId.equals(s.getString("billId"))
-        );
-
-        List<Document> snapshotItems = new ArrayList<>();
-
-        for (Document item : newItems.values()) {
-            snapshotItems.add(new Document(item));
-        }
-
-        snapshots.add(
-                new Document("billId", billId)
-                        .append("items", snapshotItems)
-        );
-
-        Query baseQuery = new Query(
-                Criteria.where("_id").is(itemDocId)
-        );
-
-        Update snapshotUpdate = new Update()
-                .set("creditBillSnapshots", snapshots)
-                .setOnInsert("restaurantId", hotelId)
-                .setOnInsert("date", billDate);
-
-        if (itemDoc == null) {
-            snapshotUpdate.setOnInsert("totalQtySold", totalQtyDelta);
-            snapshotUpdate.setOnInsert(
-                    "items",
-                    new ArrayList<Document>()
-            );
-        }
-
-        mongoTemplate.upsert(
-                baseQuery,
-                snapshotUpdate,
-                "daily_item_summary"
-        );
     }
 
     // ============================================================
@@ -4126,6 +4042,7 @@ public class InstantCreditBillService {
                 hotelId,
                 billDate,
                 billId,
+                bill.getCommodities(),
                 Collections.emptyList()
         );
 
@@ -4289,6 +4206,7 @@ public class InstantCreditBillService {
                     hotelId,
                     billDate,
                     billId,
+                    bill.getCommodities(),
                     Collections.emptyList()
             );
 

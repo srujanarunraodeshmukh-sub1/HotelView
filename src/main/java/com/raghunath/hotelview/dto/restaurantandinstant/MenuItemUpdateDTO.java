@@ -37,4 +37,7 @@ public class MenuItemUpdateDTO {
     private String imageUrl;
     private Integer preparationTime;
     private Double gstPercent;
+    private String hsnCode;
+
+    private BigDecimal buyPrice;
 }

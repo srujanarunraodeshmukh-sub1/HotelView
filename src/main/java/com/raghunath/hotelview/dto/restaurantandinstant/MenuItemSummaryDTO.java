@@ -23,4 +23,6 @@ public class MenuItemSummaryDTO {
     private Boolean isAvailable;
     private String imageUrl;
     private Double gstPercent;
+    private String hsnCode;
+    private BigDecimal buyPrice;
 }

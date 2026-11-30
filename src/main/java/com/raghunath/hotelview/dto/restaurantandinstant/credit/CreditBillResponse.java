@@ -24,6 +24,8 @@ public class CreditBillResponse {
 
     private LocalDateTime updatedAt;
 
+    private Double profit;
+
     private double grossTotal;
     private Map<String, Double> gstDetails;
 

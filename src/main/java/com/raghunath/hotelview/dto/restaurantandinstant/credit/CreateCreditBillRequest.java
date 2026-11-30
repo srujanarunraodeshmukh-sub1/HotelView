@@ -36,6 +36,8 @@ public class CreateCreditBillRequest {
     @PositiveOrZero(message = "Total amount cannot be negative")
     private Double totalAmount;
 
+    private Double profit;
+
     @NotNull(message = "Paid amount is required")
     @PositiveOrZero(message = "Paid amount cannot be negative")
     private Double paidAmount;

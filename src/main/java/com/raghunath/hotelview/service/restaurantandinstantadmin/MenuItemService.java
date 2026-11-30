@@ -56,6 +56,8 @@ public class MenuItemService {
                 .totalquantityUnit(request.getTotalquantityUnit())
                 .unit(request.getUnit() != null ? request.getUnit().toUpperCase() : "PIECE") // 🌟 Map Unit Matrix
                 .gstPercent(request.getGstPercent() != null ? request.getGstPercent() : 0.0)
+                .hsnCode(StringUtils.hasText(request.getHsnCode()) ? request.getHsnCode().trim() : null)
+                .buyPrice(request.getBuyPrice())
                 .createdAt(now)
                 .updatedAt(now)
                 .isApproved(true)
@@ -112,7 +114,8 @@ public class MenuItemService {
         existingItem.setTotalquantityUnit(dto.getTotalquantityUnit());
         existingItem.setUnit(dto.getUnit() != null ? dto.getUnit().toUpperCase() : existingItem.getUnit());
         existingItem.setGstPercent(dto.getGstPercent() != null ? dto.getGstPercent() : existingItem.getGstPercent());
-
+        existingItem.setHsnCode(dto.getHsnCode() != null ? dto.getHsnCode().trim() : existingItem.getHsnCode());
+        existingItem.setBuyPrice(dto.getBuyPrice() != null ? dto.getBuyPrice() : existingItem.getBuyPrice());
         existingItem.setUpdatedAt(LocalDateTime.now());
 
         MenuItem savedItem = menuItemRepository.save(existingItem);
@@ -215,8 +218,9 @@ public class MenuItemService {
                 .totalQuantity(item.getTotalQuantity())
                 .totalquantityUnit(item.getTotalquantityUnit())
                 .lastAddedStock(item.getLastAddedStock())
-                .unit(item.getUnit())
                 .gstPercent(item.getGstPercent() != null ? item.getGstPercent() : 0.0)
+                .hsnCode(item.getHsnCode())
+                .buyPrice(item.getBuyPrice())
                 .build();
     }
 

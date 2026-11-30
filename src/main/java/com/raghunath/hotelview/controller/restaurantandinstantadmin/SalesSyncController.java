@@ -63,7 +63,7 @@ public class SalesSyncController {
         long totalCount = orderRepo.countByHotelId(hotelId); // ✅ All time total
 
         return ResponseEntity.ok(Map.of(
-                "version", version,
+                "version", VersionService.formatVersion(version),
                 "todayCount", todayCount,
                 "totalCount", totalCount,  // ✅ Added
                 "date", todayDate
