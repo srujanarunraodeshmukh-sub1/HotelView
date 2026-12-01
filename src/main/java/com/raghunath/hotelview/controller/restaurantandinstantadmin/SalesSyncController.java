@@ -97,8 +97,8 @@ public class SalesSyncController {
 
         // 🚀 3. FIXED: Call the updated repository method name using our combined string properties
         List<CompletedOrder> deltaOrders = orderRepo
-                .findByHotelIdAndCheckoutDateGreaterThanEqualOrderByCheckoutDateDescCheckoutTimeDesc(
-                        hotelId, sinceDateStr);
+                .findByHotelIdAndUpdatedAtGreaterThanOrderByUpdatedAtDesc(
+                        hotelId, since);
 
         long serverCount = orderRepo.countByHotelIdAndCheckoutDate(hotelId, todayDate);
         long totalCount = orderRepo.countByHotelId(hotelId);

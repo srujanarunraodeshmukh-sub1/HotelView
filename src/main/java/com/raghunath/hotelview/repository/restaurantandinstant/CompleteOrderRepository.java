@@ -35,6 +35,9 @@ public interface CompleteOrderRepository extends MongoRepository<CompletedOrder,
     })
     Double sumGrandTotalByHotelIdAndCheckoutDate(String hotelId, String checkoutDate);
 
+    List<CompletedOrder> findByHotelIdAndUpdatedAtGreaterThanOrderByUpdatedAtDesc(
+            String hotelId, Long updatedAt);
+
     // --- Paging API (Only fetches ID, Name, Mobile, Date, Time, Total and Type) ---
     @Query(value = "{ 'hotelId' : ?0 }",
             fields = "{ 'id':1, 'customerName':1, 'customerMobile':1, 'checkoutDate':1, 'checkoutTime':1, 'totalPayable':1, 'orderType':1, 'paidAmount': 1, 'pendingAmount': 1, 'checkoutBy': 1, 'creditBillId': 1 }")
