@@ -7,6 +7,8 @@ import com.raghunath.hotelview.service.restaurantandinstantadmin.VersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.LinkedHashMap;
+import java.util.stream.Collectors;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -103,11 +105,41 @@ public class SalesSyncController {
 
         // Build your return map payload here (adjust to match your existing map return structure)
         Map<String, Object> response = new HashMap<>();
-        response.put("deltaOrders", deltaOrders);
+        response.put("deltaOrders",
+                deltaOrders.stream()
+                        .map(this::toSlimOrder)
+                        .collect(Collectors.toList()));
         response.put("serverCount", serverCount);
         response.put("totalCount", totalCount);
 
         return ResponseEntity.ok(response);
+    }
+
+    private Map<String, Object> toSlimOrder(CompletedOrder o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("checkoutAt", buildCheckoutAt(o.getCheckoutDate(), o.getCheckoutTime()));
+        m.put("checkoutBy", o.getCheckoutBy());
+        m.put("creditBillId", o.getCreditBillId());
+        m.put("customerMobile", o.getCustomerMobile());
+        m.put("customerName", o.getCustomerName());
+        m.put("id", o.getId());
+        m.put("orderType", o.getOrderType());
+        m.put("paidAmount", o.getPaidAmount());
+        m.put("pendingAmount", o.getPendingAmount());
+        m.put("totalPayable", o.getTotalPayable());
+        return m;
+    }
+
+    // Builds "2026-12-01T12:44:31" from checkoutDate + checkoutTime
+    private String buildCheckoutAt(String date, String time) {
+        if (date == null || date.isBlank()) return null;
+        if (time == null || time.isBlank()) return date.trim() + "T00:00:00";
+
+        String t = time.trim();
+        if (t.length() == 5) t = t + ":00";        // "12:44" -> "12:44:00"
+        if (t.length() > 8) t = t.substring(0, 8); // drop any fractional seconds
+
+        return date.trim() + "T" + t;
     }
 
     // ─────────────────────────────────────────────────────
