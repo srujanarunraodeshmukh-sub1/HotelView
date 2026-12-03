@@ -169,7 +169,7 @@ public class CompletedOrderService {
 
             contentGroups.add(DailyOrderGroupDTO.builder()
                     .date(dateStr)
-                    .totalTransaction(databaseGrandTotal)                                                  // CHANGED
+                    .totalAmount(databaseGrandTotal)                                                  // CHANGED
                     .amountReceived(Math.round((databaseGrandTotal - databasePending) * 100.0) / 100.0)   // NEW
                     .amountPending(Math.round(databasePending * 100.0) / 100.0)                           // NEW
                     .totalOrder(databaseTotalOrdersCount)  // ✔️ Global daily count count

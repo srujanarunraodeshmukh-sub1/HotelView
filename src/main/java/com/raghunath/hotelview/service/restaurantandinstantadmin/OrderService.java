@@ -1217,10 +1217,15 @@ public class OrderService {
                         } catch (Exception ignored) {}
                     }
 
+                    // NEW: profit for this line
+                    double itemProfit = calculateItemProfit(hotelId, item, numericQty);
+
                     Query itemArrayMatchQuery = new Query(Criteria.where("_id").is(itemDocId).and("items.itemId").is(itemId));
                     Update incExistingItem = new Update()
                             .inc("totalQtySold", numericQty)
-                            .inc("items.$.qty", numericQty);
+                            .inc("totalProfit", itemProfit)          // NEW
+                            .inc("items.$.qty", numericQty)
+                            .inc("items.$.profit", itemProfit);      // NEW
 
                     UpdateResult itemUpdateResult = mongoTemplate.updateFirst(itemArrayMatchQuery, incExistingItem, "daily_item_summary");
 
@@ -1231,12 +1236,14 @@ public class OrderService {
                                 .append("itemId", itemId)
                                 .append("name", rawItemName)
                                 .append("unit", unitStr)
-                                .append("qty", numericQty);
+                                .append("qty", numericQty)
+                                .append("profit", itemProfit);       // NEW
 
                         Update pushNewItem = new Update()
                                 .setOnInsert("restaurantId", hotelId)
                                 .setOnInsert("date", todayStr)
                                 .inc("totalQtySold", numericQty)
+                                .inc("totalProfit", itemProfit)      // NEW
                                 .push("items", newItemElement);
 
                         mongoTemplate.upsert(baseItemDocQuery, pushNewItem, "daily_item_summary");
@@ -1245,6 +1252,43 @@ public class OrderService {
             }
         } catch (Exception e) {
             log.error("DAILY_ANALYTICS_SYNC_ERROR: Failed updating analytics for hotelId: {}", hotelId, e);
+        }
+    }
+
+    private double calculateItemProfit(String hotelId, OrderItem item, double numericQty) {
+        try {
+            MenuItem menuItem = mongoTemplate.findOne(
+                    new Query(Criteria.where("_id").is(item.getItemId().trim())
+                            .and("hotelId").is(hotelId)),
+                    MenuItem.class
+            );
+
+            if (menuItem == null || menuItem.getBuyPrice() == null) {
+                return 0.0;
+            }
+
+            String qtyStr = item.getQuantity() != null
+                    ? item.getQuantity().trim().toLowerCase() : "";
+
+            String menuUnit = menuItem.getUnit() != null
+                    ? menuItem.getUnit().toUpperCase()
+                    : (menuItem.getTotalquantityUnit() != null
+                    ? menuItem.getTotalquantityUnit().toUpperCase() : "PIECE");
+
+            double costQty = numericQty;
+            if (qtyStr.contains("ml") && "LITER".equals(menuUnit)) {
+                costQty = numericQty / 1000.0;
+            } else if (qtyStr.contains("gm") && "KG".equals(menuUnit)) {
+                costQty = numericQty / 1000.0;
+            }
+
+            double revenue = item.getSubTotal() != null ? item.getSubTotal() : 0.0;
+            double cost = menuItem.getBuyPrice().doubleValue() * costQty;
+
+            return Math.round((revenue - cost) * 100.0) / 100.0;
+        } catch (Exception e) {
+            log.error("PROFIT_CALC_ERR: itemId={}", item.getItemId(), e);
+            return 0.0;
         }
     }
 

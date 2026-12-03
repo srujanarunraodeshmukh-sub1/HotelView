@@ -13,7 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class DailyOrderGroupDTO {
     private String date;
-    private Double totalTransaction;
+    private Double totalAmount;
     private Double amountReceived;
     private Double amountPending;
     private Integer totalOrder;
