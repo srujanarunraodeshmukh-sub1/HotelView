@@ -174,7 +174,7 @@ public class SecurityConfig {
                         // 4. KITCHEN OPERATIONS — Restaurant only
                         .requestMatchers(HttpMethod.PUT, "/api/v1/orders/kitchen/*/confirm-edit").access(restaurantOnlyAdminOrWaiter)
                         .requestMatchers(HttpMethod.GET, "/api/v1/orders/kitchen/**").access(restaurantOnlyWaiterChefAdmin)
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/kitchen/**").access(restaurantOnlyChefAdmin)
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/kitchen/**").access(restaurantOnlyWaiterChefAdmin)
 
                         // 5. ORDER & SALES OPERATIONS — Restaurant + Instant only
                         .requestMatchers("/api/v1/orders/completed/*/inventory-profiles").access(restaurantOnlyAdminOnly)
